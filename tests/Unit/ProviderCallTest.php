@@ -138,6 +138,28 @@ final class ProviderCallTest extends TestCase
         $this->assertSame(Reason::SUGGESTION_READY, $this->generate($this->post())->reason);
     }
 
+    public function test_case_38_reserved_and_transition_addresses_are_refused(): void
+    {
+        $this->settings(['attempts' => 1]);
+        \IndianOpinion\FeaturedFromPrompt\Downloader::set_resolver(
+            static fn (string $host): array => $host === 'mapped.example.com' ? ['93.184.216.34', '::ffff:a9fe:a9fe'] : ['93.184.216.34']
+        );
+        WP::$http = static fn (string $url, array $args): array => ['response' => ['code' => 200], 'body' => Img::png(1600, 900)];
+        $urls = [
+            'https://[64:ff9b::a9fe:a9fe]/a.png',
+            'https://[2002:a9fe:a9fe::1]/a.png',
+            'https://100.64.0.1/a.png',
+            'https://mapped.example.com/a.png',
+        ];
+        foreach ($urls as $i => $url) {
+            $this->provider->push(new ImageResult(null, $url));
+            $record = $this->generate($this->post());
+            $this->assertSame(Reason::DOWNLOAD_FAILED, $record->reason, $url);
+            $this->assertSame($i + 1, $this->day_count());
+        }
+        $this->assertSame([], WP::$http_calls, 'no request is made to a refused address');
+    }
+
     public function test_case_39_account_errors_pause_the_provider(): void
     {
         $this->provider->push(new AuthException('401'));
