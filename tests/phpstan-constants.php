@@ -2,7 +2,7 @@
 
 // phpcs:ignoreFile -- constants for static analysis only.
 
-define('FFP_VERSION', '0.1.0');
+define('FFP_VERSION', '0.1.1');
 define('FFP_FILE', __DIR__ . '/../featured-from-prompt.php');
 define('ABSPATH', (string) getenv('WP_ABSPATH'));
 define('WP_CONTENT_DIR', __DIR__ . '/wp-content');

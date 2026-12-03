@@ -4,7 +4,7 @@
  * Plugin Name:       Featured from prompt
  * Plugin URI:        https://github.com/IndianOpinion/featured-from-prompt
  * Description:       Suggests a featured image generated from a prompt built from the post, through any image API. Checks the image, holds it for an editor's Accept, and spends no more than the daily cap.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Indian Opinion
@@ -26,7 +26,7 @@ if (defined('FFP_VERSION')) {
     return;
 }
 
-define('FFP_VERSION', '0.1.0');
+define('FFP_VERSION', '0.1.1');
 define('FFP_FILE', __FILE__);
 
 require_once __DIR__ . '/src/autoload.php';

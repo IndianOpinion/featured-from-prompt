@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-03
+
 ### Security
 
 - Result downloads, redirect hops, poll URLs and the endpoint now decide

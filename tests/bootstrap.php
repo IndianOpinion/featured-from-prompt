@@ -20,7 +20,7 @@ require_once dirname(__DIR__) . '/src/functions.php';
 require_once dirname(__DIR__) . '/src/global-functions.php';
 
 if (!defined('FFP_VERSION')) {
-    define('FFP_VERSION', '0.1.0');
+    define('FFP_VERSION', '0.1.1');
     define('FFP_FILE', dirname(__DIR__) . '/featured-from-prompt.php');
 }
 

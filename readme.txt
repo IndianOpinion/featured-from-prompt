@@ -4,7 +4,7 @@ Tags: featured image, image generation, editorial, media, thumbnails
 Requires at least: 6.4
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -53,6 +53,9 @@ The kill switch, the daily cap and the per-post cap. Account errors pause the pr
 Not in 0.1.0.
 
 == Changelog ==
+
+= 0.1.1 =
+* Security: the address check uses explicit IPv4 and IPv6 tables and now refuses 6to4, NAT64 local-use, Teredo and other reserved ranges.
 
 = 0.1.0 =
 * First release.
