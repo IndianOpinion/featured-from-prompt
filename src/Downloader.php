@@ -137,19 +137,7 @@ final class Downloader
             return true;
         }
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return true;
-            }
-            // IPv6 forms PHP's flags miss: unique local, link-local, IPv4-mapped.
-            if (str_contains($host, ':')) {
-                if (preg_match('/^(fc|fd|fe[89ab])/i', $host) === 1) {
-                    return true;
-                }
-                if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $host, $m) === 1) {
-                    return self::is_private_host($m[1]);
-                }
-            }
-            return false;
+            return !PublicAddress::is_public($host);
         }
         // Decimal, octal or hex IPv4 spellings ("2130706433", "0x7f.1").
         if (preg_match('/^[0-9.x]+$/i', $host) === 1 && preg_match('/^\d{1,3}(\.\d{1,3}){3}$/', $host) !== 1) {

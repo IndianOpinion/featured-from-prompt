@@ -6,6 +6,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Result downloads, redirect hops, poll URLs and the endpoint now decide
+  whether an address is public from explicit tables instead of PHP's
+  private and reserved range flags. Also refused now: shared address space
+  (100.64.0.0/10), benchmarking (198.18.0.0/15), IETF protocol assignments
+  (192.0.0.0/24), the 6to4 relay anycast (192.88.99.0/24), IPv4 multicast,
+  IPv6 multicast, 6to4 (2002::/16), the NAT64 local-use prefix
+  (64:ff9b:1::/48), and private or reserved IPv4 addresses written inside
+  IPv6 as IPv4-mapped (including hex forms such as `::ffff:a9fe:a9fe`),
+  IPv4-compatible or NAT64 (64:ff9b::/96) addresses.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
