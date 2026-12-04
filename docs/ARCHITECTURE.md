@@ -214,7 +214,11 @@ Checked against the released `spend-meter`, `gen-queue` and
   link-local addresses (cloud metadata) through and checks redirects the
   same way, so the plugin sets `redirection` to 0, follows up to 3 hops
   itself, and checks every hop for HTTPS and a public address, literal or
-  resolved. The poll URL and the endpoint get the same check.
+  resolved. A host made only of numeric labels (decimal, octal `0177` or
+  hex `0x7f`, as resolvers read IPv4) that is not plain dotted decimal is
+  refused whatever address it stands for, and so is a host with a colon
+  that is not a valid IPv6 literal. `tests/Unit/AddressSpellingTest.php`
+  holds the table of spellings. The poll URL and the endpoint get the same check.
 - **One deadline for submit-then-poll.** Polling stops at the request
   timeout counted from the submit, so the whole call stays inside the post
   lock and the lost-worker window.
