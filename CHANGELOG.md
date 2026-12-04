@@ -6,6 +6,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- The plugin's own URL check now refuses every numeric IPv4 spelling other
+  than plain dotted decimal, including hex with letters (`0x7f.0.0.1`,
+  `0xa9.0xfe.0xa9.0xfe`), mixed bases and a trailing dot, without relying
+  on DNS. Hosts that are not valid IP literals but contain a colon are
+  refused too. WordPress's safe request already refused these hex forms;
+  this is defence in depth (#6).
+
 ## [0.1.1] - 2026-12-03
 
 ### Security
