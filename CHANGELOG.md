@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- README: the Composer install now adds this repository as a `vcs`
+  repository with `no-api`, because the package is not on Packagist yet, and
+  says where the package lands without `composer/installers` (#7).
+
 ## [0.1.1] - 2026-12-03
 
 ### Security

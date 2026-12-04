@@ -45,11 +45,16 @@ The plugin has no runtime dependencies. It loads its own classes from `src/autol
 
 ### With Composer
 
+The package is not on Packagist yet (the listing is pending), so add this repository first, then require it:
+
 ```sh
+composer config repositories.featured-from-prompt '{"type": "vcs", "url": "https://github.com/IndianOpinion/featured-from-prompt", "no-api": true}'
 composer require indianopinion/featured-from-prompt
 ```
 
-The package type is `wordpress-plugin`, so `composer/installers` (if your project uses it) puts it in `wp-content/plugins/`.
+`"no-api": true` makes Composer read the repository with `git` instead of the GitHub API, so it works without a GitHub token after the API's anonymous limit (60 requests an hour) is used up. The download itself can still go through the API; if GitHub refuses it, Composer falls back to a clone, and `composer require --prefer-source indianopinion/featured-from-prompt` skips the API altogether. The plugin has no Composer dependencies, so nothing else needs a repository entry. Once the package is on Packagist, the `composer config` line can go.
+
+The package type is `wordpress-plugin`, so `composer/installers` (if your project uses it) puts it in `wp-content/plugins/`. Without it, the package stays in `vendor/indianopinion/featured-from-prompt/`; move or symlink it into `wp-content/plugins/`.
 
 ### As a must-use plugin
 
