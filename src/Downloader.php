@@ -139,11 +139,36 @@ final class Downloader
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
             return !PublicAddress::is_public($host);
         }
-        // Decimal, octal or hex IPv4 spellings ("2130706433", "0x7f.1").
-        if (preg_match('/^[0-9.x]+$/i', $host) === 1 && preg_match('/^\d{1,3}(\.\d{1,3}){3}$/', $host) !== 1) {
+        // Not a valid IP literal, yet it has a colon: no host name does
+        // ("::ffff:0x7f.0.0.1", "fe80::1%eth0").
+        if (str_contains($host, ':')) {
             return true;
         }
-        return false;
+        return self::is_numeric_ipv4_spelling($host);
+    }
+
+    /**
+     * True when every dot-separated label is a number in decimal, octal
+     * ("0177") or hex ("0x7f"), as resolvers and HTTP clients read IPv4
+     * addresses: "2130706433", "0177.0.0.1", "0x7f.0.0.1", "127.1", mixes of
+     * these, and a trailing dot. Plain dotted decimal never reaches here (it
+     * is a valid IP literal), so any match is a non-standard spelling, and
+     * it is refused whatever address it stands for.
+     */
+    private static function is_numeric_ipv4_spelling(string $host): bool
+    {
+        if (str_ends_with($host, '.')) {
+            $host = substr($host, 0, -1);
+        }
+        if ($host === '') {
+            return false;
+        }
+        foreach (explode('.', $host) as $label) {
+            if (preg_match('/^(?:0x[0-9a-f]*|[0-9]+)$/i', $label) !== 1) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** @return list<string> */
