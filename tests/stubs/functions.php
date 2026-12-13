@@ -548,6 +548,12 @@ function wp_date(string $format, ?int $timestamp = null): string
 {
     return (new DateTimeImmutable('@' . ($timestamp ?? time())))->setTimezone(wp_timezone())->format($format);
 }
+/** @param list<string>|null $protocols */
+function esc_url_raw(string $url, ?array $protocols = null): string
+{
+    $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+    return in_array($scheme, $protocols ?? ['http', 'https'], true) ? trim($url) : '';
+}
 function wp_normalize_path(string $path): string
 {
     return str_replace('\\', '/', $path);

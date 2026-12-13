@@ -188,6 +188,47 @@ final class SecurityAdminTest extends TestCase
         $this->assertSame(1, $this->storage->count('day', $this->clock->day()));
     }
 
+    /** Issue 16: provider fields are validated by their type; a bad value keeps the old one. */
+    public function test_provider_fields_are_validated_by_type_and_keep_the_previous_value(): void
+    {
+        $good = [
+            'endpoint' => 'https://images.example.com/v1/generate',
+            'method' => 'PUT',
+            'image_kind' => 'url',
+            'max_prompt' => '1500',
+            'model' => 'img-2',
+        ];
+        SettingsPage::process_save(['_ffp_nonce' => 'valid-ffp_settings_save', 'ffp' => ['provider' => 'generic-http', 'provider_settings' => ['generic-http' => $good]]]);
+        $this->assertSame($good, array_intersect_key(get_option(Settings::OPTION)['provider_settings']['generic-http'], $good));
+
+        $script = '<script>alert("h15")</script>';
+        SettingsPage::process_save(['_ffp_nonce' => 'valid-ffp_settings_save', 'ffp' => ['provider' => 'generic-http', 'provider_settings' => ['generic-http' => [
+            'endpoint' => $script,
+            'method' => $script,
+            'image_kind' => 'svg',
+            'max_prompt' => '999999999999',
+            'model' => 'img-3',
+            'not_a_field' => 'x',
+        ]]]]);
+        $saved = get_option(Settings::OPTION)['provider_settings']['generic-http'];
+
+        $this->assertSame('https://images.example.com/v1/generate', $saved['endpoint']);
+        $this->assertSame('PUT', $saved['method']);
+        $this->assertSame('url', $saved['image_kind']);
+        $this->assertSame('1500', $saved['max_prompt']);
+        $this->assertSame('img-3', $saved['model'], 'valid fields in the same save are applied');
+        $this->assertArrayNotHasKey('not_a_field', $saved);
+        $notice = (string) get_transient(SettingsPage::NOTICE_TRANSIENT . '_' . self::EDITOR);
+        foreach (['Endpoint URL', 'HTTP method', 'Response holds', 'Maximum prompt length'] as $label) {
+            $this->assertStringContainsString('generic-http: ' . $label, $notice);
+        }
+
+        SettingsPage::process_save(['_ffp_nonce' => 'valid-ffp_settings_save', 'ffp' => ['provider' => 'generic-http', 'provider_settings' => ['generic-http' => ['max_prompt' => '5000000', 'endpoint' => 'ftp://images.example.com/x']]]]);
+        $saved = get_option(Settings::OPTION)['provider_settings']['generic-http'];
+        $this->assertSame('1000000', $saved['max_prompt'], 'numbers are bounded');
+        $this->assertSame('https://images.example.com/v1/generate', $saved['endpoint'], 'only http and https');
+    }
+
     public function test_every_rest_route_rejects_a_user_without_capability(): void
     {
         Rest::routes();
