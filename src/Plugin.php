@@ -137,6 +137,8 @@ final class Plugin
         add_action('updated_post_meta', [self::class, 'on_meta'], 10, 4);
         add_action('added_post_meta', [self::class, 'on_meta'], 10, 4);
         add_action('delete_attachment', [Suggestions::class, 'on_delete_attachment']);
+        add_filter('wpmu_drop_tables', [WpdbStorage::class, 'site_tables'], 10, 2);
+        add_action('wp_uninitialize_site', [Paths::class, 'on_uninitialize_site']);
         add_filter('wp_get_attachment_url', [self::class, 'filter_attachment_url'], 10, 2);
 
         add_action('gen_queue_register_types', [Integrations::class, 'register_gen_queue_type']);

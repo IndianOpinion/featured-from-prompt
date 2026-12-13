@@ -13,13 +13,19 @@ namespace IndianOpinion\FeaturedFromPrompt;
  */
 final class Paths
 {
-    public static function private_dir(): string
+    /** The directory that holds the per-site private directories on multisite. */
+    public static function private_base(): string
     {
         $base = Constants::get('FFP_PRIVATE_DIR');
         if (!is_string($base) || $base === '') {
             $base = WP_CONTENT_DIR . '/ffp-private';
         }
-        $base = rtrim($base, '/\\');
+        return rtrim($base, '/\\');
+    }
+
+    public static function private_dir(): string
+    {
+        $base = self::private_base();
         if (is_multisite()) {
             $base .= '/site-' . get_current_blog_id();
         }
@@ -128,10 +134,52 @@ final class Paths
         return $target;
     }
 
+    /**
+     * wp_uninitialize_site: remove a deleted site's private directory, which
+     * is outside the uploads tree that core removes with the site.
+     *
+     * @param mixed $site WP_Site.
+     */
+    public static function on_uninitialize_site($site): void
+    {
+        $id = is_object($site) && isset($site->blog_id) ? (int) $site->blog_id : (is_object($site) && isset($site->id) ? (int) $site->id : 0);
+        if ($id <= 0) {
+            return;
+        }
+        switch_to_blog($id);
+        try {
+            self::remove_private_dir();
+        } finally {
+            restore_current_blog();
+        }
+    }
+
+    /**
+     * Remove the site-<id> private directories of sites that no longer
+     * exist (multisite uninstall). Only the default layout under
+     * private_base() is swept.
+     *
+     * @param list<int> $site_ids Sites that exist.
+     */
+    public static function remove_orphan_private_dirs(array $site_ids): void
+    {
+        $base = self::private_base();
+        $dirs = glob($base . '/site-*', GLOB_ONLYDIR);
+        foreach (is_array($dirs) ? $dirs : [] as $dir) {
+            if (preg_match('/^site-([0-9]+)$/D', basename($dir), $m) === 1 && !in_array((int) $m[1], $site_ids, true) && !is_link($dir)) {
+                self::remove_tree($dir);
+            }
+        }
+    }
+
     /** Remove the private directory tree (uninstall). */
     public static function remove_private_dir(): void
     {
-        $dir = self::private_dir();
+        self::remove_tree(self::private_dir());
+    }
+
+    private static function remove_tree(string $dir): void
+    {
         if (!is_dir($dir)) {
             return;
         }

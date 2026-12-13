@@ -105,6 +105,78 @@ final class SecurityAdminTest extends TestCase
         $this->assertDirectoryDoesNotExist(Paths::private_dir());
     }
 
+    /** Issue 18: a deleted site's tables and private files go with it, and uninstall sweeps older leftovers. */
+    public function test_deleting_a_site_drops_its_tables_and_private_files(): void
+    {
+        global $wpdb;
+        $previous = $wpdb ?? null;
+        $wpdb = new class () {
+            public string $prefix = 'wp_';
+            public string $base_prefix = 'wp_';
+            /** @var list<string> */
+            public array $tables = ['wp_ffp_requests', 'wp_ffp_counters', 'wp_2_ffp_requests', 'wp_2_ffp_counters', 'wp_3_ffp_requests', 'wp_3_ffp_counters', 'wp_33_ffp_requests_old', 'wp_4_ffp_requests', 'wp_4_ffp_counters', 'wpx_5_ffp_requests'];
+            public function get_blog_prefix(?int $id = null): string
+            {
+                return $id === null || $id <= 1 ? 'wp_' : 'wp_' . $id . '_';
+            }
+            public function esc_like(string $text): string
+            {
+                return addcslashes($text, '_%\\');
+            }
+            public function prepare(string $query, mixed ...$args): string
+            {
+                return vsprintf(str_replace(['%s', '%i'], ["'%s'", '`%s`'], $query), $args);
+            }
+            /** @return list<string> */
+            public function get_col(string $query): array
+            {
+                preg_match("/LIKE '(.*)'/", $query, $m);
+                $regex = '/^' . strtr(preg_quote(stripslashes(str_replace(['\\_', '\\%'], ["\x01", "\x02"], $m[1])), '/'), ['%' => '.*', '_' => '.', "\x01" => '_', "\x02" => '%']) . '$/';
+                return array_values(array_filter($this->tables, static fn (string $t): bool => preg_match($regex, $t) === 1));
+            }
+            public function query(string $query): int
+            {
+                preg_match('/DROP TABLE IF EXISTS `(.*)`/', $query, $m);
+                $this->tables = array_values(array_diff($this->tables, [$m[1]]));
+                return 1;
+            }
+        };
+        try {
+            WP::$multisite = true;
+            WP::$sites = [1, 2, 3];
+
+            $tables = apply_filters('wpmu_drop_tables', ['wp_3_posts'], 3);
+            $this->assertSame(['wp_3_posts', 'wp_3_ffp_requests', 'wp_3_ffp_counters'], $tables);
+
+            switch_to_blog(3);
+            $dir3 = Paths::ensure_private_dir();
+            file_put_contents($dir3 . '/' . Paths::random_name('png'), 'pending');
+            restore_current_blog();
+            $this->assertStringEndsWith('/site-3', $dir3);
+            $this->assertDirectoryExists($dir3);
+            do_action('wp_uninitialize_site', (object) ['blog_id' => '3', 'id' => 3]);
+            $this->assertDirectoryDoesNotExist($dir3);
+            $this->assertSame(1, get_current_blog_id());
+
+            // Site 4 was deleted before this fix and left its tables and files.
+            switch_to_blog(4);
+            $dir4 = Paths::ensure_private_dir();
+            file_put_contents($dir4 . '/' . Paths::random_name('png'), 'pending');
+            restore_current_blog();
+            $this->assertDirectoryExists($dir4);
+            Uninstall::run_all_sites();
+
+            $this->assertNotContains('wp_4_ffp_requests', $wpdb->tables);
+            $this->assertNotContains('wp_4_ffp_counters', $wpdb->tables);
+            $this->assertContains('wp_2_ffp_requests', $wpdb->tables, 'an existing site is left to its own uninstall');
+            $this->assertContains('wp_33_ffp_requests_old', $wpdb->tables, 'a name of another shape is never dropped');
+            $this->assertContains('wpx_5_ffp_requests', $wpdb->tables);
+            $this->assertDirectoryDoesNotExist($dir4);
+        } finally {
+            $wpdb = $previous;
+        }
+    }
+
     public function test_keep_everything_on_uninstall_only_clears_events(): void
     {
         $this->settings(['keep_on_uninstall' => true]);
