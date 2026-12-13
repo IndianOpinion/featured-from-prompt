@@ -30,6 +30,8 @@ final class WP
     /** @var list<int> */
     public static array $blog_stack = [];
     public static bool $multisite = false;
+    /** @var list<int> */
+    public static array $sites = [1];
     /** @var array<string, int> */
     public static array $cron = [];
     public static int $spawned = 0;
@@ -69,6 +71,7 @@ final class WP
         self::$blog = 1;
         self::$blog_stack = [];
         self::$multisite = false;
+        self::$sites = [1];
         self::$cron = [];
         self::$spawned = 0;
         self::$http = null;
@@ -604,7 +607,7 @@ function restore_current_blog(): bool
 /** @return list<int> */
 function get_sites(array $args = []): array
 {
-    return [1];
+    return WP::$sites;
 }
 
 // HTTP.

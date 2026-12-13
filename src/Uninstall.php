@@ -13,10 +13,18 @@ final class Uninstall
     {
         if (is_multisite()) {
             $sites = get_sites(['fields' => 'ids', 'number' => 0]);
+            $ids = [];
             foreach (is_array($sites) ? $sites : [] as $site_id) {
+                $ids[] = (int) $site_id;
                 switch_to_blog((int) $site_id);
                 self::run();
                 restore_current_blog();
+            }
+            // Sites deleted earlier are not in get_sites(): sweep what they
+            // left, unless the main site keeps data on uninstall.
+            if (!(bool) Settings::get('keep_on_uninstall')) {
+                WpdbStorage::drop_orphan_tables($ids);
+                Paths::remove_orphan_private_dirs($ids);
             }
             return;
         }

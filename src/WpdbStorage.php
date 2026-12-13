@@ -54,6 +54,66 @@ final class WpdbStorage implements Storage
         return $this->db->prefix . 'ffp_counters';
     }
 
+    /** Table names without the site prefix. */
+    public const TABLES = ['ffp_requests', 'ffp_counters'];
+
+    /**
+     * wpmu_drop_tables: add this plugin's tables of a site being deleted,
+     * so core drops them with the site's own tables.
+     *
+     * @param array<mixed> $tables
+     * @param int|string $site_id
+     * @return array<mixed>
+     */
+    public static function site_tables($tables, $site_id = 0): array
+    {
+        global $wpdb;
+        $tables = is_array($tables) ? $tables : [];
+        if ((int) $site_id <= 0) {
+            return $tables;
+        }
+        $prefix = (string) $wpdb->get_blog_prefix((int) $site_id);
+        foreach (self::TABLES as $table) {
+            if (!in_array($prefix . $table, $tables, true)) {
+                $tables[] = $prefix . $table;
+            }
+        }
+        return $tables;
+    }
+
+    /**
+     * Drop this plugin's tables of sites that no longer exist: sites deleted
+     * before the site-deletion hook was in place, or while the plugin was
+     * inactive. Only names of the exact form <base_prefix><id>_<table> with
+     * an id above 1 that is not in $site_ids are dropped.
+     *
+     * @param list<int> $site_ids Sites that exist.
+     * @return list<string> Tables dropped.
+     */
+    public static function drop_orphan_tables(array $site_ids): array
+    {
+        global $wpdb;
+        $base = (string) $wpdb->base_prefix;
+        $dropped = [];
+        foreach (self::TABLES as $table) {
+            $like = $wpdb->esc_like($base) . '%' . $wpdb->esc_like('_' . $table);
+            $names = $wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s', $like));
+            foreach (is_array($names) ? $names : [] as $name) {
+                $name = (string) $name;
+                if (preg_match('/^' . preg_quote($base, '/') . '([0-9]+)_' . preg_quote($table, '/') . '$/D', $name, $m) !== 1) {
+                    continue;
+                }
+                $id = (int) $m[1];
+                if ($id <= 1 || in_array($id, $site_ids, true)) {
+                    continue;
+                }
+                $wpdb->query($wpdb->prepare('DROP TABLE IF EXISTS %i', $name));
+                $dropped[] = $name;
+            }
+        }
+        return $dropped;
+    }
+
     public function install(): void
     {
         $charset = $this->db->get_charset_collate();

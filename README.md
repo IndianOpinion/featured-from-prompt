@@ -242,6 +242,7 @@ Writing an adapter for another API: implement `Provider\ImageProvider` and regis
 - Only the featured image. No images inside post content or galleries.
 - AVIF, GIF and SVG results are refused.
 - A network-wide cap on multisite is out of scope; every site has its own caps and queue.
+- On multisite, deleting a site drops its two tables and its private directory with it, and a network uninstall also removes what sites deleted earlier left behind.
 - Offload plugins see a generated file only when it is accepted (pending files stay in the protected directory).
 
 ## FAQ

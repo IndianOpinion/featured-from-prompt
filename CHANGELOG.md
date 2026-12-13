@@ -6,6 +6,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Multisite: deleting a site now drops its `ffp_requests` and `ffp_counters`
+  tables through core's `wpmu_drop_tables` filter and removes its private
+  directory (`ffp-private/site-<id>`) on `wp_uninitialize_site`. A network
+  uninstall also drops the tables and private directories left by sites
+  deleted earlier, unless the main site keeps data on uninstall (#18).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is
