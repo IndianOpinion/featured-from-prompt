@@ -6,6 +6,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The batch and per-post locks now carry an owner token, and releasing a
+  lock deletes only the row this holder wrote. Before, a holder that overran
+  its lock time and was taken over deleted the new holder's lock on release,
+  so a third worker could run the same batch or post at the same time. Lock
+  rows written by 0.1.x still expire as before (#19).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is

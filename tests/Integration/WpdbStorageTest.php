@@ -101,6 +101,17 @@ final class WpdbStorageTest extends TestCase
         $this->assertTrue($this->storage->acquire_lock('batch', 60, 1061), 'an expired lock is taken over');
         $this->storage->release_lock('batch');
         $this->assertTrue($this->storage->acquire_lock('batch', 60, 1062));
+        $this->storage->release_lock('batch');
+
+        // Issue 19: a late release by the first holder keeps the takeover row.
+        $first = new WpdbStorage($this->db);
+        $second = new WpdbStorage($this->db);
+        $this->assertTrue($first->acquire_lock('post_9', 60, 2000));
+        $this->assertTrue($second->acquire_lock('post_9', 60, 2061));
+        $first->release_lock('post_9');
+        $this->assertFalse($this->storage->acquire_lock('post_9', 60, 2062));
+        $second->release_lock('post_9');
+        $this->assertTrue($this->storage->acquire_lock('post_9', 60, 2063));
 
         $this->db->query("INSERT INTO wp_options (option_name, option_value) VALUES ('ffp_settings', '" . $this->db->link->real_escape_string(serialize(['enabled' => false])) . "')");
         $this->assertSame(['enabled' => false], $this->storage->fresh_option('ffp_settings'));
