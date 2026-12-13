@@ -15,6 +15,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
 
+### Fixed
+
+- A schema upgrade that left a column missing (a denied ALTER, a full
+  disk, dbDelta skipping a change) no longer stamps `ffp_schema_version`
+  as current. The version is written only once every column is there, and
+  an administrator's admin load reruns the install while a column is
+  missing, which also repairs sites that 0.1.1 already stamped. Other
+  requests retry a failing install at most every five minutes (#20).
+
 ### Security
 
 - The plugin's own URL check now refuses every numeric IPv4 spelling other
