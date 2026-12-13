@@ -17,6 +17,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- A suggestion no person has accepted (pending, rejected, superseded or
+  expired) is no longer served to visitors by core media. Core treats an
+  `inherit` attachment of a published post as public, so its title,
+  filename, review state and file path were listed in
+  `/wp-json/wp/v2/media`, returned by `/wp-json/wp/v2/media/<id>` and shown
+  on the attachment page. Users without `upload_files` now get the list
+  without it, a 404 for the item, and a 404 attachment page. The
+  capability can be changed with the `ffp_unreviewed_media_capability`
+  filter. Accepted suggestions are unchanged (#22).
+
 - The plugin's own URL check now refuses every numeric IPv4 spelling other
   than plain dotted decimal, including hex with letters (`0x7f.0.0.1`,
   `0xa9.0xfe.0xa9.0xfe`), mixed bases and a trailing dot, without relying
