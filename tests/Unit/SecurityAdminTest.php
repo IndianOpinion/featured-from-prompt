@@ -267,6 +267,40 @@ final class SecurityAdminTest extends TestCase
         $this->assertSame([], Privacy::export('editor@example.org')['data']);
     }
 
+    /** Issue 17: the prompt text is exported and erased with the user link. */
+    public function test_privacy_tools_export_and_erase_the_prompt_text(): void
+    {
+        $post = $this->post();
+        $id = $this->generate($post, ['prompt' => 'CANARY prompt of the editor'])->attachment_id();
+        $this->queue($this->post(), ['manual' => true, 'prompt' => 'CANARY queued prompt', 'user_id' => self::EDITOR]);
+
+        $values = static fn (array $export): string => implode("\n", array_merge(...array_map(
+            static fn (array $item): array => array_column($item['data'], 'value'),
+            $export['data']
+        )));
+        $exported = $values(Privacy::export('editor@example.org'));
+        $this->assertStringContainsString('CANARY prompt of the editor', $exported);
+        $this->assertStringContainsString('CANARY queued prompt', $exported);
+
+        $this->assertTrue(Privacy::erase('editor@example.org')['done']);
+
+        $this->assertStringNotContainsString('CANARY', (string) json_encode($this->storage->requests));
+        $this->assertStringNotContainsString('CANARY', (string) json_encode(Suggestions::record($id)));
+        $this->assertStringNotContainsString('CANARY', (string) json_encode(get_post_meta($id, Suggestions::META_HISTORY, true)));
+        $this->assertSame(\IndianOpinion\FeaturedFromPrompt\Reason::PROMPT_EMPTY, $this->run_request((string) array_key_last($this->storage->requests[1]))->reason);
+    }
+
+    public function test_privacy_eraser_pages_through_many_requests(): void
+    {
+        for ($i = 0; $i < Privacy::PAGE + 5; $i++) {
+            $this->storage->insert_request(['id' => 'r' . $i, 'post_id' => 1, 'state' => 'done', 'user_id' => self::EDITOR, 'prompt' => 'CANARY ' . $i, 'negative_prompt' => '', 'record' => ['revised_prompt' => 'CANARY'], 'created_at' => $i]);
+        }
+        $first = Privacy::erase('editor@example.org', 1);
+        $this->assertFalse($first['done']);
+        $this->assertTrue(Privacy::erase('editor@example.org', 2)['done']);
+        $this->assertStringNotContainsString('CANARY', (string) json_encode($this->storage->requests));
+    }
+
     public function test_schema_missing_refuses_to_run(): void
     {
         $id = (string) $this->queue($post = $this->post())->request_id;

@@ -6,6 +6,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The personal data exporter now includes the prompt, negative prompt,
+  prompt as sent and revised prompt of the user's requests and suggestions.
+  The eraser blanks that text in the requests table and in the suggestion
+  record and history, not only the user link, and it pages through 100
+  requests at a time. A request of that user that is still queued then ends
+  as `prompt_empty` (#17).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is
