@@ -34,6 +34,9 @@ final class WpdbStorage implements Storage
     /** @var \wpdb */
     private $db;
 
+    /** @var array<string, string> Lock name => the value this object wrote. */
+    private array $held = [];
+
     /** @param \wpdb|null $db */
     public function __construct($db = null)
     {
@@ -295,36 +298,52 @@ CREATE TABLE {$counters} (
         return maybe_unserialize($value);
     }
 
+    /**
+     * Take a lock. The row's value is "<expiry>:<owner token>", and this
+     * object remembers what it wrote, so release_lock() deletes only its own
+     * row and never the row of a holder that took over after it expired.
+     */
     public function acquire_lock(string $name, int $ttl, int $now): bool
     {
         $option = '_ffp_lock_' . $name;
-        $expires = (string) ($now + $ttl);
+        $value = ($now + $ttl) . ':' . bin2hex(random_bytes(8));
         $inserted = $this->exec($this->db->prepare(
             "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
             $this->db->options,
             $option,
-            $expires
+            $value
         ));
-        if ($inserted === 1) {
-            return true;
+        if ($inserted !== 1) {
+            // Take over an expired lock, atomically. The expiry is the part
+            // before the colon; a row written by 0.1.x holds only that.
+            $inserted = $this->exec($this->db->prepare(
+                "UPDATE %i SET option_value = %s WHERE option_name = %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) < %d",
+                $this->db->options,
+                $value,
+                $option,
+                $now
+            ));
         }
-        // Take over an expired lock, atomically.
-        $taken = $this->exec($this->db->prepare(
-            'UPDATE %i SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) < %d',
-            $this->db->options,
-            $expires,
-            $option,
-            $now
-        ));
-        return $taken === 1;
+        if ($inserted !== 1) {
+            return false;
+        }
+        $this->held[$name] = $value;
+        return true;
     }
 
+    /** Release a lock this object holds. A lock taken over by another holder is left alone. */
     public function release_lock(string $name): void
     {
+        $value = $this->held[$name] ?? null;
+        if ($value === null) {
+            return;
+        }
+        unset($this->held[$name]);
         $this->exec($this->db->prepare(
-            'DELETE FROM %i WHERE option_name = %s',
+            'DELETE FROM %i WHERE option_name = %s AND option_value = %s',
             $this->db->options,
-            '_ffp_lock_' . $name
+            '_ffp_lock_' . $name,
+            $value
         ));
     }
 

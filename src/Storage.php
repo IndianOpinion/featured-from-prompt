@@ -94,5 +94,9 @@ interface Storage
     /** Atomic add with expiry. True when the lock was taken. */
     public function acquire_lock(string $name, int $ttl, int $now): bool;
 
+    /**
+     * Release a lock this storage took. A lock that expired and was taken
+     * over by another holder must be left in place.
+     */
     public function release_lock(string $name): void;
 }
