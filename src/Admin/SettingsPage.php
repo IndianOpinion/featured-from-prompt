@@ -81,6 +81,14 @@ final class SettingsPage
             }
         }
         Settings::save($input);
+        $rejected = Settings::rejected();
+        if ($rejected !== []) {
+            set_transient(
+                self::NOTICE_TRANSIENT . '_' . get_current_user_id(),
+                'Saved, except these provider fields, which kept their previous value: ' . implode('; ', $rejected) . '. A URL must start with http:// or https://, a choice must be one of its options, and a number must be a whole number.',
+                120
+            );
+        }
         return ['ok' => true, 'reason' => ''];
     }
 

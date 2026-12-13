@@ -6,6 +6,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Provider settings are validated by each field's declared type when saved:
+  a URL field must be an `http` or `https` URL, a select must be one of its
+  options, a number must be a whole number (capped at 1000000), and fields
+  the provider does not declare are dropped. A refused value keeps its
+  previous value, and the settings screen names the fields that were not
+  saved (#16).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is

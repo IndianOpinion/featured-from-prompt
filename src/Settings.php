@@ -13,6 +13,9 @@ namespace IndianOpinion\FeaturedFromPrompt;
  */
 final class Settings
 {
+    /** @var list<string> */
+    private static array $rejected = [];
+
     public const OPTION = 'ffp_settings';
 
     public const DEFAULT_TEMPLATE = 'An editorial illustration for an article titled "{title}". It is about: {summary}. Topic: {category}. Style: {style}. Do not include any text, letters, numbers, logos, watermarks, signatures or captions. Do not depict any real, identifiable person.';
@@ -190,15 +193,35 @@ final class Settings
         $out['enabled'] = !empty($in['enabled']) && $out['provider'] !== '';
 
         $out['provider_settings'] = [];
+        self::$rejected = [];
         if (isset($in['provider_settings']) && is_array($in['provider_settings'])) {
             foreach ($in['provider_settings'] as $pid => $fields) {
                 if (!is_string($pid) || preg_match('/^[a-z0-9][a-z0-9_-]{0,39}$/', $pid) !== 1 || !is_array($fields)) {
                     continue;
                 }
+                $known = self::provider_fields($pid);
                 foreach ($fields as $key => $value) {
-                    if (is_string($key) && preg_match('/^[a-z0-9_]{1,40}$/', $key) === 1 && is_scalar($value)) {
-                        $out['provider_settings'][$pid][$key] = self::clean_multiline((string) $value, 8000);
+                    if (!is_string($key) || preg_match('/^[a-z0-9_]{1,40}$/', $key) !== 1 || !is_scalar($value)) {
+                        continue;
                     }
+                    if ($known === null) {
+                        // Provider not registered now: keep the text, bounded.
+                        $out['provider_settings'][$pid][$key] = self::clean_multiline((string) $value, 8000);
+                        continue;
+                    }
+                    if (!isset($known[$key])) {
+                        continue;
+                    }
+                    $clean = self::provider_value($known[$key], (string) $value);
+                    if ($clean === null) {
+                        self::$rejected[] = $pid . ': ' . $known[$key]['label'];
+                        $previous = self::stored_provider_value($pid, $key);
+                        if ($previous !== null) {
+                            $out['provider_settings'][$pid][$key] = $previous;
+                        }
+                        continue;
+                    }
+                    $out['provider_settings'][$pid][$key] = $clean;
                 }
             }
         }
@@ -309,6 +332,80 @@ final class Settings
             return $default;
         }
         return max($min, min($max, (float) $in[$key]));
+    }
+
+    /**
+     * Provider fields that the last sanitize() refused, as "provider: label".
+     * The stored value was kept for each.
+     *
+     * @return list<string>
+     */
+    public static function rejected(): array
+    {
+        return self::$rejected;
+    }
+
+    /**
+     * The registered provider's fields by key, or null when the provider is
+     * not registered in this request.
+     *
+     * @return array<string, array{key: string, label: string, type: string, required?: bool, help?: string, options?: array<string, string>, default?: string}>|null
+     */
+    private static function provider_fields(string $pid): ?array
+    {
+        $provider = Plugin::providers()->get($pid);
+        if ($provider === null) {
+            return null;
+        }
+        $out = [];
+        foreach ($provider->settings_fields() as $field) {
+            $out[$field['key']] = $field;
+        }
+        return $out;
+    }
+
+    /**
+     * One provider field by its type: a URL must be an http or https URL, a
+     * select must be one of its options, a number is bounded. Text keeps its
+     * characters (templates and header lists are free text, escaped on
+     * output). Null means the value is refused.
+     *
+     * @param array{key: string, label: string, type: string, required?: bool, help?: string, options?: array<string, string>, default?: string} $field
+     */
+    private static function provider_value(array $field, string $value): ?string
+    {
+        $value = self::clean_multiline($value, 8000);
+        switch ($field['type']) {
+            case 'url':
+                if ($value === '') {
+                    return '';
+                }
+                $scheme = strtolower((string) wp_parse_url($value, PHP_URL_SCHEME));
+                if (!in_array($scheme, ['http', 'https'], true) || filter_var($value, FILTER_VALIDATE_URL) === false || preg_match('/[\s<>"\'`]/', $value) === 1) {
+                    return null;
+                }
+                return esc_url_raw($value, ['http', 'https']);
+            case 'select':
+                $options = array_map('strval', array_keys($field['options'] ?? []));
+                return in_array($value, $options, true) ? $value : null;
+            case 'number':
+                if ($value === '') {
+                    return '';
+                }
+                if (preg_match('/^\d{1,9}$/', $value) !== 1) {
+                    return null;
+                }
+                return (string) min(1000000, (int) $value);
+            default:
+                return $value;
+        }
+    }
+
+    private static function stored_provider_value(string $pid, string $key): ?string
+    {
+        $stored = get_option(self::OPTION, []);
+        $value = is_array($stored) && isset($stored['provider_settings'][$pid][$key]) ? $stored['provider_settings'][$pid][$key] : null;
+        return is_scalar($value) ? (string) $value : null;
     }
 
     private static function clean_multiline(string $value, int $max): string
