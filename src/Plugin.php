@@ -14,6 +14,10 @@ final class Plugin
 {
     private static ?self $instance = null;
 
+    /** Set after an install that left columns missing, to space out retries. */
+    public const INSTALL_RETRY_TRANSIENT = 'ffp_install_retry';
+    public const INSTALL_RETRY_SECONDS = 300;
+
     /** @var list<string>|null */
     private ?array $missing = null;
 
@@ -105,8 +109,22 @@ final class Plugin
     /** Install on sites that have not been set up yet (multisite network activation). */
     public static function maybe_install(): void
     {
-        if ((int) get_option(WpdbStorage::SCHEMA_OPTION, 0) < WpdbStorage::SCHEMA_VERSION) {
-            self::install();
+        $stale = (int) get_option(WpdbStorage::SCHEMA_OPTION, 0) < WpdbStorage::SCHEMA_VERSION;
+        // A version stamped by 0.1.x over a failed upgrade: repair it from an
+        // admin page, where the missing-columns notice is shown anyway.
+        if (!$stale && !(is_admin() && self::schema_missing() !== [])) {
+            return;
+        }
+        // While the DDL keeps failing (a denied ALTER, a full disk), retry
+        // every few minutes, not on every request. An administrator's admin
+        // load always retries, so a repaired database is picked up at once.
+        $admin = is_admin() && current_user_can('activate_plugins');
+        if (!$admin && get_transient(self::INSTALL_RETRY_TRANSIENT) !== false) {
+            return;
+        }
+        self::install();
+        if (self::schema_missing() !== []) {
+            set_transient(self::INSTALL_RETRY_TRANSIENT, 1, self::INSTALL_RETRY_SECONDS);
         }
     }
 

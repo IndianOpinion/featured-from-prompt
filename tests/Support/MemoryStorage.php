@@ -23,8 +23,20 @@ final class MemoryStorage implements Storage
     public array $missing = [];
     public bool $fail_insert = false;
 
+    public int $installs = 0;
+    /** When true, install() leaves the missing columns missing (failed DDL). */
+    public bool $ddl_fails = false;
+
+    /** Mirrors WpdbStorage::install(): stamp the version only when nothing is missing. */
     public function install(): void
     {
+        $this->installs++;
+        if (!$this->ddl_fails) {
+            $this->missing = [];
+        }
+        if ($this->missing === []) {
+            update_option(\IndianOpinion\FeaturedFromPrompt\WpdbStorage::SCHEMA_OPTION, \IndianOpinion\FeaturedFromPrompt\WpdbStorage::SCHEMA_VERSION, true);
+        }
     }
 
     public function missing_columns(): array

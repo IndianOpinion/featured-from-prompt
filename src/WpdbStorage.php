@@ -92,7 +92,12 @@ CREATE TABLE {$counters} (
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         }
         dbDelta($sql);
-        update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, true);
+        // dbDelta can skip a change or fail part way without saying so. The
+        // version is stamped only once every column is there, so a failed
+        // upgrade is retried instead of being recorded as done.
+        if ($this->missing_columns() === []) {
+            update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, true);
+        }
     }
 
     public function missing_columns(): array
