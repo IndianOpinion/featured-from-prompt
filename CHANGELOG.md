@@ -17,6 +17,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- The guard that stops anything but a person from making a pending
+  suggestion the featured image now runs last on `update_post_metadata`
+  and `add_post_metadata` (priority `PHP_INT_MAX`). At priority 10, a
+  later callback on the same filters that returned `null` let a cron or
+  code write go through (#21).
+
 - The plugin's own URL check now refuses every numeric IPv4 spelling other
   than plain dotted decimal, including hex with letters (`0x7f.0.0.1`,
   `0xa9.0xfe.0xa9.0xfe`), mixed bases and a trailing dot, without relying
