@@ -556,14 +556,6 @@ function wp_mkdir_p(string $dir): bool
 {
     return is_dir($dir) || mkdir($dir, 0777, true);
 }
-function wp_tempnam(string $name = ''): string
-{
-    $dir = WP::$root . '/tmp';
-    wp_mkdir_p($dir);
-    $file = $dir . '/' . $name . bin2hex(random_bytes(4)) . '.tmp';
-    touch($file);
-    return $file;
-}
 /** @return array<string, mixed> */
 function wp_upload_dir(?string $time = null, bool $create_dir = true): array
 {

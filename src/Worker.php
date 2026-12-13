@@ -332,6 +332,9 @@ final class Worker
         } catch (CheckFailed $e) {
             $row['record']['error'] = Logger::short($e->getMessage(), 300);
             return self::finish($row, 'failed', $e->reason, 0, $start);
+        } catch (\Throwable $e) {
+            // An unexpected error must end the request, not leave it running.
+            return self::unexpected($row, $e, $start);
         }
 
         $row['record'] = array_merge($row['record'], [
@@ -367,6 +370,9 @@ final class Worker
         } catch (CheckFailed $e) {
             ImageChecker::remove($image->path);
             return self::finish($row, 'failed', $e->reason, 0, $start);
+        } catch (\Throwable $e) {
+            ImageChecker::remove($image->path);
+            return self::unexpected($row, $e, $start);
         }
         ImageChecker::remove($image->path);
 
@@ -544,6 +550,21 @@ final class Worker
         Queue::ensure_scheduled();
         Queue::note((int) $row['post_id'], (string) $row['trigger_type'], 'waiting', $reason, (string) $row['id']);
         return new RequestRecord($reason, array_merge($row, $fields));
+    }
+
+    /**
+     * An error nobody expected after the provider call (a missing core
+     * function, a full disk): log it and end the request as failed.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function unexpected(array $row, \Throwable $e, float $start): RequestRecord
+    {
+        Plugin::logger()->notice('Checking or storing the image threw an unexpected ' . get_class($e) . ': ' . Logger::short($e->getMessage(), 200), [
+            'request_id' => $row['id'],
+        ]);
+        $row['record']['error'] = Logger::short($e->getMessage(), 300);
+        return self::finish($row, 'failed', Reason::STORE_FAILED, 0, $start);
     }
 
     /**

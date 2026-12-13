@@ -6,6 +6,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Generation under WP-Cron no longer ends in a fatal "Call to undefined
+  function wp_tempnam()". The image check now loads
+  `wp-admin/includes/file.php` itself, as WordPress loads it only in admin
+  requests. An unexpected error while checking or storing the image now ends
+  the request as failed with `store_failed` and a log line, instead of
+  leaving it stuck in `running` (#14).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is
