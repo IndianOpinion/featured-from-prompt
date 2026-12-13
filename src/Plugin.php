@@ -131,6 +131,7 @@ final class Plugin
         Rest::register();
         Privacy::register();
         SiteHealth::register();
+        MediaVisibility::register();
 
         add_filter('update_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], 10, 4);
         add_filter('add_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], 10, 4);

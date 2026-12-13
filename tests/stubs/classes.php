@@ -182,6 +182,12 @@ class WP_Query
     /** @var array<string, mixed> */
     public array $vars = [];
     public bool $main = true;
+    public bool $is_404 = false;
+
+    public function set_404(): void
+    {
+        $this->is_404 = true;
+    }
 
     public function get(string $key): mixed
     {

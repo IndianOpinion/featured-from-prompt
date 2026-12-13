@@ -195,6 +195,7 @@ trigger (button, REST, save, publish, ffp_request, backfill, CLI)
 ```
 
 - **Only a person makes a generated image featured**: Accept in the panel, the REST route or WP-CLI, or a deliberate pick of a pending suggestion in the media modal. No trigger, worker, backfill, placeholder policy or clean-up does.
+- **Unreviewed suggestions are not public**: a suggestion no person has accepted is left out of core's REST media list and search, answers 404 as a single REST media item, and its attachment page is a 404, for anyone without `upload_files` (filter `ffp_unreviewed_media_capability`). Accepted suggestions are served as core serves any image.
 - **Caps are reserved before the call** with one atomic `UPDATE ... WHERE count < cap`. A reservation is refunded only when no HTTP request was sent.
 - **One automatic attempt per post.** After an automatic request ends, only a person can try again (button, REST, or WP-CLI with `--force`).
 - **Account errors pause the provider**, not the post: a 401 pauses until an administrator resumes it; a quota error pauses for the quota pause setting.

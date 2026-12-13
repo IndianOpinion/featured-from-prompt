@@ -682,6 +682,18 @@ function get_queried_object_id(): int
 {
     return (int) WP::$context['queried'];
 }
+function is_attachment(): bool
+{
+    return (bool) (WP::$context['attachment'] ?? false);
+}
+function status_header(int $code): void
+{
+    WP::$context['status'] = $code;
+}
+function nocache_headers(): void
+{
+    WP::$context['nocache'] = true;
+}
 function get_query_var(string $var, mixed $default = ''): mixed
 {
     return $var === 'sitemap' ? WP::$context['sitemap'] : $default;
