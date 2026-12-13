@@ -690,13 +690,15 @@ Errors use `WP_Error` with the reason codes as the error code and HTTP 400,
 
 Command `wp featured-from-prompt`:
 
-- `generate <id>... [--prompt=<text>] [--now] [--force] [--dry-run]`
+- `generate <id>... [--prompt-text=<text>] [--now] [--force] [--dry-run]`
 - `backfill [--post_type=<t>] [--status=<s>] [--after=<date>]
   [--before=<date>] [--limit=<n>] [--spread] [--force] [--dry-run]`
 - `prompt <id>` prints the rendered prompt and variables.
 - `status <id> [--format=table|json]`
-- `accept <attachment_id> --user=<id>` and `reject <attachment_id>
-  --user=<id> [--reason=<text>]` (the user must have the capabilities).
+- `accept <attachment_id>` and `reject <attachment_id> [--reason=<text>]`,
+  run as a person through WP-CLI's global `--user=<login|email|ID>` (the
+  user must have the capabilities). Neither command declares its own
+  `--user` or `--prompt`: WP-CLI reserves both as global arguments.
 - `queue list|run|cancel <request_id>`
 - `provider list|test|pause|resume <id>` (`test` sends one real request
   and counts it, after a confirmation unless `--yes`).
