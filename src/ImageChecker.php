@@ -215,6 +215,14 @@ final class ImageChecker
 
     private static function temp_file(string $ext): string
     {
+        // wp_tempnam() lives in wp-admin/includes/file.php, which WordPress
+        // loads in admin requests but not under WP-Cron, where the queue runs.
+        if (!function_exists('wp_tempnam') && defined('ABSPATH') && is_file(ABSPATH . 'wp-admin/includes/file.php')) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+        }
+        if (!function_exists('wp_tempnam')) {
+            throw new CheckFailed(Reason::STORE_FAILED, 'wp_tempnam() is not available.');
+        }
         $base = wp_tempnam('ffp-check');
         self::remove($base);
         return $base . '.' . $ext;

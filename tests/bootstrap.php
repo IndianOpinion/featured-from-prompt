@@ -9,6 +9,10 @@ if (!is_dir($root)) {
     mkdir($root, 0777, true);
 }
 define('ABSPATH', $root . '/wp/');
+if (!is_dir(ABSPATH . 'wp-admin/includes')) {
+    mkdir(ABSPATH . 'wp-admin/includes', 0777, true);
+}
+copy(__DIR__ . '/stubs/wp-admin-includes-file.php', ABSPATH . 'wp-admin/includes/file.php');
 define('WP_CONTENT_DIR', $root . '/wp-content');
 
 require_once __DIR__ . '/stubs/classes.php';

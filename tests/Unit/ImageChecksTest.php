@@ -142,4 +142,39 @@ final class ImageChecksTest extends TestCase
         $this->assertSame(1, $this->storage->count('day', $this->clock->day()));
         $this->assertSame(0, $this->storage->count_requests(['queued']));
     }
+
+    /**
+     * Issue 14: under WP-Cron wp-admin/includes/file.php is not loaded, so
+     * wp_tempnam() does not exist until the plugin loads it. Run in a fresh
+     * process so no earlier test has loaded it.
+     */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function test_a_cron_generation_loads_wp_tempnam_itself(): void
+    {
+        $this->assertFalse(function_exists('wp_tempnam'), 'as in a WP-Cron request');
+        $this->provider->push(new ImageResult(Img::png(1600, 900), null, 'image/png'));
+
+        $record = $this->generate($this->post());
+
+        $this->assertSame(Reason::SUGGESTION_READY, $record->reason);
+        $this->assertTrue(function_exists('wp_tempnam'));
+    }
+
+    /** An unexpected error while storing ends the request as failed, never stuck running. */
+    public function test_an_unexpected_error_after_the_call_ends_the_request(): void
+    {
+        add_filter('ffp_attachment_data', static function (): array {
+            throw new \Error('Call to undefined function something_admin_only()');
+        });
+        $this->provider->push(new ImageResult(Img::png(1600, 900), null, 'image/png'));
+
+        $record = $this->generate($this->post());
+
+        $this->assertSame(Reason::STORE_FAILED, $record->reason);
+        $row = $this->storage->get_request((string) $record->row['id']);
+        $this->assertNotNull($row);
+        $this->assertSame('failed', $row['state']);
+        $this->assertTrue($this->has_log('unexpected Error'));
+    }
 }
