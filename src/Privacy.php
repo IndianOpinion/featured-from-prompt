@@ -9,6 +9,12 @@ namespace IndianOpinion\FeaturedFromPrompt;
  */
 final class Privacy
 {
+    /** Request rows erased per eraser page. */
+    public const PAGE = 100;
+
+    /** Keys that hold prompt text, in a request record, a suggestion record or a history entry. */
+    private const PROMPT_KEYS = ['prompt', 'negative_prompt', 'revised_prompt', 'prompt_sent'];
+
     public static function register(): void
     {
         add_filter('wp_privacy_personal_data_exporters', [self::class, 'exporters']);
@@ -53,10 +59,17 @@ final class Privacy
                     ['name' => 'Post', 'value' => (string) $row['post_id']],
                     ['name' => 'Outcome', 'value' => $row['state'] . ' ' . $row['reason']],
                     ['name' => 'Time', 'value' => gmdate('c', (int) $row['created_at'])],
+                    ...self::prompt_items([
+                        'prompt' => $row['prompt'] ?? '',
+                        'negative_prompt' => $row['negative_prompt'] ?? '',
+                        'prompt_sent' => is_array($row['record'] ?? null) ? ($row['record']['prompt_sent'] ?? '') : '',
+                        'revised_prompt' => is_array($row['record'] ?? null) ? ($row['record']['revised_prompt'] ?? '') : '',
+                    ]),
                 ],
             ];
         }
         foreach (self::attachments_of((int) $user->ID) as $id) {
+            $record = Suggestions::record($id);
             $data[] = [
                 'group_id' => 'ffp-suggestions',
                 'group_label' => 'Generated image suggestions',
@@ -64,6 +77,7 @@ final class Privacy
                 'data' => [
                     ['name' => 'Attachment', 'value' => (string) $id],
                     ['name' => 'State', 'value' => Suggestions::state($id)],
+                    ...((int) ($record['user_id'] ?? 0) === (int) $user->ID ? self::prompt_items($record) : []),
                 ],
             ];
         }
@@ -78,10 +92,28 @@ final class Privacy
             return ['items_removed' => false, 'items_retained' => false, 'messages' => [], 'done' => true];
         }
         $uid = (int) $user->ID;
-        $changed = Plugin::storage()->anonymise_user($uid) > 0;
+        $storage = Plugin::storage();
+        // The prompt text goes with the user link. A request still queued
+        // then ends as prompt_empty instead of running with the text.
+        $rows = $storage->requests_by_user($uid, self::PAGE);
+        $changed = false;
+        foreach ($rows as $row) {
+            $storage->update_request((string) $row['id'], [
+                'user_id' => 0,
+                'prompt' => '',
+                'negative_prompt' => '',
+                'record' => self::scrub(is_array($row['record'] ?? null) ? $row['record'] : []),
+            ]);
+            $changed = true;
+        }
+        if (count($rows) >= self::PAGE) {
+            return ['items_removed' => $changed, 'items_retained' => false, 'messages' => [], 'done' => false];
+        }
+        $changed = $storage->anonymise_user($uid) > 0 || $changed;
         foreach (self::attachments_of($uid) as $id) {
             $record = Suggestions::record($id);
             if ((int) ($record['user_id'] ?? 0) === $uid) {
+                $record = self::scrub($record);
                 $record['user_id'] = 0;
                 update_post_meta($id, Suggestions::META_RECORD, $record);
                 $changed = true;
@@ -90,6 +122,7 @@ final class Privacy
             if (is_array($history)) {
                 foreach ($history as $i => $entry) {
                     if (is_array($entry) && (int) ($entry['user'] ?? 0) === $uid) {
+                        $history[$i] = self::scrub($entry);
                         $history[$i]['user'] = 0;
                         $changed = true;
                     }
@@ -98,6 +131,39 @@ final class Privacy
             }
         }
         return ['items_removed' => $changed, 'items_retained' => false, 'messages' => [], 'done' => true];
+    }
+
+    /**
+     * Export items for the prompt texts that are not empty.
+     *
+     * @param array<string, mixed> $source
+     * @return list<array{name: string, value: string}>
+     */
+    private static function prompt_items(array $source): array
+    {
+        $names = ['prompt' => 'Prompt', 'negative_prompt' => 'Negative prompt', 'prompt_sent' => 'Prompt as sent to the provider', 'revised_prompt' => 'Prompt as revised by the provider'];
+        $out = [];
+        foreach ($names as $key => $name) {
+            $value = $source[$key] ?? '';
+            if (is_scalar($value) && (string) $value !== '') {
+                $out[] = ['name' => $name, 'value' => (string) $value];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param array<mixed> $data
+     * @return array<mixed>
+     */
+    private static function scrub(array $data): array
+    {
+        foreach (self::PROMPT_KEYS as $key) {
+            if (array_key_exists($key, $data)) {
+                $data[$key] = '';
+            }
+        }
+        return $data;
     }
 
     /** @return list<int> */

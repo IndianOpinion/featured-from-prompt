@@ -232,7 +232,7 @@ Writing an adapter for another API: implement `Provider\ImageProvider` and regis
 - Secrets are read from constants first, otherwise stored in non-autoloaded options, never shown again, never logged, never in REST answers or records.
 - Result downloads use HTTPS, a byte limit and at most 3 redirects. The plugin follows each redirect itself and checks every hop: no private, loopback, link-local or reserved address, written literally or reached through DNS. The same check applies to the job URL of a submit-then-poll API and to the endpoint (unless `FFP_ALLOW_LOCAL_ENDPOINT` is true). Submit and polls together stay inside the request timeout. The type is sniffed from the bytes and the pixel count is checked before any image editor touches the file.
 - Pending files have random names and no public URL; previews go through an authenticated REST route. Once accepted, a file is an ordinary upload and public by URL, like any other.
-- The plugin stores the requesting and reviewing user IDs and plugs into the WordPress personal data exporter and eraser.
+- The plugin stores the requesting and reviewing user IDs, and the prompt text of each request, and plugs into the WordPress personal data exporter and eraser. The export includes the prompt texts; erasure blanks them along with the user link, so a request of that user that is still queued ends as `prompt_empty`.
 
 ## Limitations
 
