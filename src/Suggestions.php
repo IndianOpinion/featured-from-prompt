@@ -20,6 +20,12 @@ final class Suggestions
     public const META_HISTORY = '_ffp_history';
     public const STATES = ['pending', 'accepted', 'rejected', 'superseded', 'expired'];
 
+    /**
+     * Priority of the pending-suggestion guard on update_post_metadata and
+     * add_post_metadata: last, so no later callback can undo its refusal.
+     */
+    public const GUARD_PRIORITY = PHP_INT_MAX;
+
     public static function is_generated(int $attachment_id): bool
     {
         return $attachment_id > 0 && (string) get_post_meta($attachment_id, self::META_GENERATED, true) === '1';
@@ -243,7 +249,10 @@ final class Suggestions
      * filters: a pending suggestion may become a featured image outside
      * Accept only when a person who could accept it picks it for its own
      * post. Any other write (code, cron, another post, a user without the
-     * capabilities) is refused before it happens.
+     * capabilities) is refused before it happens. It runs at
+     * GUARD_PRIORITY, after every other callback: a non-null value from an
+     * earlier callback already stops core from writing, so it is returned
+     * as is.
      *
      * @param mixed $check
      * @param mixed $object_id

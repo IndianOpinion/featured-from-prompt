@@ -132,8 +132,10 @@ final class Plugin
         Privacy::register();
         SiteHealth::register();
 
-        add_filter('update_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], 10, 4);
-        add_filter('add_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], 10, 4);
+        // Last in the chain, so a later callback on these filters cannot turn
+        // the refusal back into null and let the write through.
+        add_filter('update_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], Suggestions::GUARD_PRIORITY, 4);
+        add_filter('add_post_metadata', [Suggestions::class, 'guard_thumbnail_write'], Suggestions::GUARD_PRIORITY, 4);
         add_action('updated_post_meta', [self::class, 'on_meta'], 10, 4);
         add_action('added_post_meta', [self::class, 'on_meta'], 10, 4);
         add_action('delete_attachment', [Suggestions::class, 'on_delete_attachment']);

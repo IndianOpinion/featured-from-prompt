@@ -229,6 +229,32 @@ final class StoreReviewTest extends TestCase
         $this->assertSame('accepted', Suggestions::state($id));
     }
 
+    public function test_a_later_metadata_filter_cannot_undo_the_guard(): void
+    {
+        $post = $this->post();
+        $id = $this->suggestion($post);
+        // Other code on the same filters, registered after the plugin, at the
+        // default priority and later, that hands back null for the thumbnail.
+        $undo = static fn ($check, $object, $key) => $key === '_thumbnail_id' ? null : $check;
+        foreach ([10, 1000] as $priority) {
+            add_filter('update_post_metadata', $undo, $priority, 3);
+            add_filter('add_post_metadata', $undo, $priority, 3);
+        }
+
+        WP::$current_user = 0;
+        $this->assertFalse(update_post_meta($post, '_thumbnail_id', $id));
+        $this->assertFalse(add_post_meta($post, '_thumbnail_id', $id));
+        set_post_thumbnail($post, $id);
+        $this->assertSame('', get_post_meta($post, '_thumbnail_id', true));
+        $this->assertSame('pending', Suggestions::state($id));
+
+        // The editor's own pick still counts as Accept.
+        WP::$current_user = self::EDITOR;
+        set_post_thumbnail($post, $id);
+        $this->assertSame('accepted', Suggestions::state($id));
+        $this->assertSame($id, (int) get_post_meta($post, '_thumbnail_id', true));
+    }
+
     public function test_private_directory_fails_closed(): void
     {
         // Inside uploads: refused, nothing stored, request ends store_failed.
