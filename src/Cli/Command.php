@@ -34,8 +34,9 @@ final class Command
      * <id>...
      * : Post IDs.
      *
-     * [--prompt=<text>]
-     * : Use this prompt instead of the template.
+     * [--prompt-text=<text>]
+     * : Use this prompt instead of the template. The name is not "prompt"
+     * because WP-CLI reserves that global argument.
      *
      * [--now]
      * : Run the request in this process after queuing it.
@@ -60,7 +61,7 @@ final class Command
         $failed = false;
         foreach ($ids as $post_id) {
             if ($dry) {
-                $preview = Api::preview_prompt($post_id, isset($assoc['prompt']) ? (string) $assoc['prompt'] : null);
+                $preview = Api::preview_prompt($post_id, isset($assoc['prompt-text']) ? (string) $assoc['prompt-text'] : null);
                 $reason = $preview->prompt === '' ? Reason::PROMPT_EMPTY : (Worker::dry_guards($post_id, false) ?? Reason::WOULD_REQUEST);
                 \WP_CLI::log(sprintf('%d: %s | %s', $post_id, $reason, $preview->prompt));
                 continue;
@@ -68,7 +69,7 @@ final class Command
             $result = Api::request($post_id, [
                 'manual' => true,
                 'trigger' => 'cli',
-                'prompt' => isset($assoc['prompt']) ? (string) $assoc['prompt'] : null,
+                'prompt' => isset($assoc['prompt-text']) ? (string) $assoc['prompt-text'] : null,
                 'force' => !empty($assoc['force']),
                 'user_id' => get_current_user_id(),
             ]);
@@ -202,13 +203,12 @@ final class Command
     }
 
     /**
-     * Accept a suggestion as a user.
+     * Accept a suggestion as a user. Name the user with the WP-CLI global
+     * argument "user" (login, email or ID); that user must have the
+     * capabilities.
      *
      * <attachment_id>
      * : Suggestion attachment ID.
-     *
-     * --user=<id>
-     * : The user who accepts. Must have the capabilities.
      *
      * [--yes]
      * : Accept even when another editor holds the post lock.
@@ -219,7 +219,7 @@ final class Command
     public function accept(array $args, array $assoc): void
     {
         $ids = $this->ids($args);
-        $user = $this->user($assoc);
+        $user = $this->user();
         if ($user === 0) {
             return;
         }
@@ -233,13 +233,11 @@ final class Command
     }
 
     /**
-     * Reject a suggestion as a user.
+     * Reject a suggestion as a user. Name the user with the WP-CLI global
+     * argument "user" (login, email or ID).
      *
      * <attachment_id>
      * : Suggestion attachment ID.
-     *
-     * --user=<id>
-     * : The user who rejects.
      *
      * [--reason=<text>]
      * : A short reason, up to 200 characters.
@@ -250,7 +248,7 @@ final class Command
     public function reject(array $args, array $assoc): void
     {
         $ids = $this->ids($args);
-        $user = $this->user($assoc);
+        $user = $this->user();
         if ($user === 0) {
             return;
         }
@@ -437,12 +435,15 @@ final class Command
         return $ids;
     }
 
-    /** @param array<string, mixed> $assoc */
-    private function user(array $assoc): int
+    /**
+     * The person acting: the user WP-CLI's global --user switched to. The
+     * command cannot declare its own --user, because WP-CLI reserves it.
+     */
+    private function user(): int
     {
-        $user = isset($assoc['user']) && is_numeric($assoc['user']) ? (int) $assoc['user'] : 0;
+        $user = get_current_user_id();
         if ($user <= 0 || !get_userdata($user) instanceof \WP_User) {
-            $this->halt('--user must be an existing user ID.', self::EXIT_BAD_ARGS);
+            $this->halt('Run this as a person: add --user=<login|email|ID>, the WP-CLI global argument.', self::EXIT_BAD_ARGS);
             return 0;
         }
         return $user;

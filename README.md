@@ -221,7 +221,7 @@ Actions: `ffp_register_providers`, `ffp_request`, `ffp_request_queued`, `ffp_req
 
 REST namespace `featured-from-prompt/v1`: `GET posts/{id}/status`, `GET posts/{id}/prompt`, `POST posts/{id}/generate`, `POST posts/{id}/cancel`, `POST posts/{id}/opt-out`, `POST posts/{id}/clear-marker`, `POST suggestions/{id}/accept`, `POST suggestions/{id}/reject`, `GET suggestions/{id}/preview`. Media items gain read-only `ffp_generated` and `ffp_review_state`.
 
-WP-CLI `wp featured-from-prompt`: `generate`, `backfill`, `prompt`, `status`, `accept`, `reject`, `queue list|run|cancel`, `provider list|test|pause|resume`, `caps`, `cleanup`, `clear-marker`. Exit codes: 0 success or dry run, 1 a request failed, 2 bad arguments, 3 the kill switch is off.
+WP-CLI `wp featured-from-prompt`: `generate`, `backfill`, `prompt`, `status`, `accept`, `reject`, `queue list|run|cancel`, `provider list|test|pause|resume`, `caps`, `cleanup`, `clear-marker`. Exit codes: 0 success or dry run, 1 a request failed, 2 bad arguments, 3 the kill switch is off. A custom prompt is `generate <id> --prompt-text="..."`. `accept` and `reject` run as the person named by WP-CLI's global `--user`, for example `wp featured-from-prompt accept 19 --user=editor`.
 
 Writing an adapter for another API: implement `Provider\ImageProvider` and register it on `ffp_register_providers`. See [examples/custom-provider.php](examples/custom-provider.php).
 

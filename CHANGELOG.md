@@ -6,6 +6,15 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- WP-CLI: `generate` takes `--prompt-text` instead of `--prompt`, and
+  `accept` and `reject` no longer declare their own `--user`; they act as
+  the person WP-CLI's global `--user` switches to. Both names are WP-CLI
+  global arguments, so the custom prompt was silently ignored, `accept` and
+  `reject` could not be run, and every WP-CLI command printed three conflict
+  warnings while the plugin was active (#15).
+
 ### Changed
 
 - README: the Composer install now works while the Packagist listing is

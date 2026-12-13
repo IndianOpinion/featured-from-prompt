@@ -303,11 +303,14 @@ final class SecurityAdminTest extends TestCase
 
         \WP_CLI::reset();
         $attachment = Suggestions::pending_for_post($post)[0];
-        $cli->accept([(string) $attachment], ['user' => (string) self::EDITOR]);
-        $this->assertStringStartsWith('Success', \WP_CLI::$log[0]);
+        // accept runs as the user WP-CLI's global --user switched to.
+        WP::$current_user = 0;
+        $cli->accept([(string) $attachment], []);
+        $this->assertSame(Command::EXIT_BAD_ARGS, \WP_CLI::$halted, 'no person: refused');
         \WP_CLI::reset();
-        $cli->accept([(string) $attachment], ['user' => '999']);
-        $this->assertSame(Command::EXIT_BAD_ARGS, \WP_CLI::$halted);
+        WP::$current_user = self::EDITOR;
+        $cli->accept([(string) $attachment], []);
+        $this->assertStringStartsWith('Success', \WP_CLI::$log[0]);
 
         \WP_CLI::reset();
         $cli->caps([], []);
@@ -340,5 +343,38 @@ final class SecurityAdminTest extends TestCase
         $id = $this->generate($post)->attachment_id();
         Suggestions::accept($id, self::EDITOR);
         $this->assertSame('', get_post_meta($post, Placeholders::SET_META, true));
+    }
+
+    /** Issue 15: the custom prompt reaches the request under its new name. */
+    public function test_cli_generate_uses_prompt_text(): void
+    {
+        $cli = new Command();
+        $post = $this->post();
+
+        $cli->generate([(string) $post], ['prompt-text' => 'A red boat']);
+
+        $rows = $this->storage->list_requests(['queued'], 10, $post);
+        $this->assertSame('A red boat', $rows[0]['prompt'] ?? null);
+    }
+
+    /**
+     * WP-CLI warns about, and then consumes, any command argument that
+     * shares a name with one of its global arguments, so no command here
+     * may declare one.
+     */
+    public function test_no_cli_command_declares_a_wp_cli_global_argument(): void
+    {
+        $globals = ['path', 'url', 'ssh', 'http', 'user', 'skip-plugins', 'skip-themes', 'skip-packages', 'require', 'exec', 'context', 'color', 'no-color', 'debug', 'prompt', 'quiet'];
+        $declared = [];
+        foreach ((new \ReflectionClass(Command::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            preg_match_all('/^\s*\*\s*\[?--([a-z][a-z0-9_-]*)/m', (string) $method->getDocComment(), $m);
+            foreach ($m[1] as $flag) {
+                $declared[$flag][] = $method->getName();
+            }
+        }
+
+        $this->assertNotEmpty($declared);
+        $this->assertSame([], array_intersect_key($declared, array_flip($globals)));
+        $this->assertArrayHasKey('prompt-text', $declared);
     }
 }
